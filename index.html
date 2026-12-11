@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="回答 6 个问题，3 分钟找到适合你的马尔代夫度假岛。">
-  <meta name="theme-color" content="#0A84FF">
+  <meta name="description" content="回答 5 个问题，从马尔代夫度假岛中找到适合你的那一座。">
+  <meta name="theme-color" content="#0A5578">
   <title>马代选岛</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="#top">马代选岛</a>
-      <nav class="nav-links">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>马代选岛</a>
+      <nav class="nav-links" aria-label="主导航">
         <a href="#quiz">智能选岛</a>
         <a href="#browse">全部岛屿</a>
         <a href="#guide">选岛知识</a>
@@ -21,92 +21,127 @@
   </header>
 
   <main id="top">
-    <section class="hero wrap">
-      <p class="eyebrow">Maldives Island Finder</p>
-      <h1>3 分钟，找到属于你的那座岛</h1>
-      <p class="lead">回答 6 个问题，按预算、同行人和偏好给出排序推荐，并估算总花费。</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#quiz">开始选岛</a>
-        <a class="btn btn-secondary" href="#browse">直接浏览</a>
+    <section class="hero">
+      <div class="hero-art" id="heroArt"></div>
+      <div class="hero-light" aria-hidden="true"></div>
+      <div class="wrap hero-inner">
+        <p class="eyebrow eyebrow-light">Maldives Island Finder</p>
+        <h1>在一千多座珊瑚岛里，<br>找到属于你的那一座</h1>
+        <p class="lead">收录 <b data-count></b> 家度假村。回答 5 个问题，按预算、同行人和偏好给出推荐，并说明理由和风险。</p>
+        <div class="hero-actions">
+          <a class="btn btn-filled btn-lg" href="#quiz">开始选岛</a>
+          <a class="btn btn-glass btn-lg" href="#browse">浏览全部岛屿</a>
+        </div>
       </div>
-      <p class="hero-meta" id="heroMeta"></p>
     </section>
 
-    <!-- 问卷 -->
-    <section id="quiz" class="wrap section">
-      <h2>智能选岛</h2>
-      <div class="card quiz">
-        <div class="progress"><span id="progressBar"></span></div>
-        <div id="quizBody"></div>
+    <section id="quiz" class="section wrap">
+      <header class="section-head">
+        <p class="eyebrow">Step by step</p>
+        <h2>五个问题，缩小到六座岛</h2>
+      </header>
+      <div class="quiz">
+        <div class="quiz-progress">
+          <span class="quiz-count"><b id="stepNow">1</b> / <span id="stepAll">5</span></span>
+          <span class="dots" id="stepDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+        <div id="quizBody" class="quiz-body" aria-live="polite"></div>
         <div class="quiz-actions">
           <button class="btn btn-plain" id="prevBtn" type="button">上一步</button>
-          <button class="btn btn-primary" id="nextBtn" type="button">下一步</button>
+          <button class="btn btn-filled" id="nextBtn" type="button">下一步</button>
         </div>
       </div>
       <div id="results" class="results" hidden></div>
     </section>
 
-    <!-- 浏览 -->
-    <section id="browse" class="wrap section">
-      <h2>全部岛屿</h2>
+    <section id="browse" class="section wrap">
+      <header class="section-head section-head-row">
+        <div>
+          <p class="eyebrow">All resorts</p>
+          <h2>全部度假岛</h2>
+        </div>
+        <p class="count" id="count"></p>
+      </header>
       <div class="toolbar">
-        <input id="search" class="search" type="search" placeholder="搜索岛名、环礁或特色">
-        <select id="sort" class="select" aria-label="排序">
-          <option value="default">默认排序</option>
-          <option value="reef">浮潜从好到差</option>
-          <option value="beach">沙滩从好到差</option>
-          <option value="transfer">交通从近到远</option>
-          <option value="priceAsc">价格从低到高</option>
-          <option value="priceDesc">价格从高到低</option>
-        </select>
-        <select id="atoll" class="select" aria-label="环礁"></select>
-        <select id="brand" class="select" aria-label="酒店集团"></select>
+        <label class="search-field">
+          <span class="visually-hidden">搜索</span>
+          <input id="search" type="search" placeholder="岛名、别名、环礁、集团或特色" autocomplete="off">
+        </label>
+        <select id="sort" aria-label="排序"></select>
       </div>
-      <div class="chips" id="filters"></div>
-      <p class="count" id="count"></p>
-      <div class="grid" id="grid"></div>
+      <div class="browse">
+        <details class="filters" id="filterPanel">
+          <summary>筛选 <span class="badge" id="filterBadge"></span></summary>
+          <div class="filters-inner">
+            <div class="facet-selects">
+              <select id="atoll" aria-label="环礁"></select>
+              <select id="brand" aria-label="酒店集团"></select>
+            </div>
+            <div id="filters"></div>
+            <button class="btn btn-plain btn-sm" id="clearFilters" type="button" hidden>清除全部筛选</button>
+          </div>
+        </details>
+        <div class="browse-main">
+          <div class="grid" id="grid"></div>
+          <div class="more"><button class="btn btn-tinted" id="more" type="button" hidden>再看更多</button></div>
+        </div>
+      </div>
     </section>
 
-    <!-- 知识 -->
-    <section id="guide" class="wrap section">
-      <h2>选岛前先读懂这 5 件事</h2>
-      <div class="guide" id="guideList"></div>
+    <section id="guide" class="section guide-band">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Before you book</p>
+          <h2>选岛前，先读懂这 6 件事</h2>
+        </header>
+        <div class="guide" id="guideList"></div>
+      </div>
     </section>
 
-    <section class="wrap section">
-      <div class="card notice">
+    <section class="section wrap">
+      <div class="notice">
         <h3>数据说明与置信度</h3>
         <ul class="conf-list">
-          <li><span class="conf conf-high">高</span>环礁位置、上岛方式：长期稳定。</li>
-          <li><span class="conf conf-mid">中</span>交通时长、浮潜与沙滩评级、酒店等级与集团、餐标、儿童政策：近似值或主观评价。</li>
-          <li><span class="conf conf-low">低</span>价格档位、上岛交通费、总价估算：随季节、房型与运营商大幅浮动，仅供参考。</li>
+          <li><span class="conf conf-high">高</span>环礁、上岛方式、可选餐标：客观事实，长期稳定。</li>
+          <li><span class="conf conf-mid">中</span>星级、浮潜与沙滩评级：马尔代夫研究院的编辑评级。马代没有官方统一标准。</li>
+          <li><span class="conf conf-mid">中</span>每人参考价：两人同住时的每人套餐价，标注了日期段和房型。价格有时效，出行时会变。</li>
+          <li><span class="conf conf-low">低</span>匹配分：本站算法根据你的回答计算，只反映偏好吻合度。</li>
         </ul>
-        <p class="muted">本站数据为编辑整理，未经各酒店官方核验。预订前请以酒店官网或正规渠道报价为准。</p>
+        <p class="note">岛屿数据来自马尔代夫研究院（mcdu.cn）公开页面，抓取于 <span data-updated></span>。岛屿插画由数据自动生成，是示意图，不是实景。预订前请以酒店官网或正规渠道的实时报价为准。</p>
       </div>
     </section>
   </main>
 
-  <footer class="wrap footer">
-    <p>马代选岛 · 独立选岛工具 · 数据更新于 <span id="updated"></span></p>
+  <footer class="footer wrap">
+    <p>马代选岛 · 数据来源 <a href="https://www.mcdu.cn/IsLand" target="_blank" rel="noopener">马尔代夫研究院</a> · 抓取于 <span data-updated></span></p>
   </footer>
 
-  <!-- 对比栏 -->
   <div class="compare-bar" id="compareBar" hidden>
     <div class="wrap compare-inner">
       <span id="compareText"></span>
-      <div>
-        <button class="btn btn-plain" id="compareClear" type="button">清空</button>
-        <button class="btn btn-primary" id="compareOpen" type="button">开始对比</button>
+      <div class="compare-actions">
+        <button class="btn btn-plain btn-sm" id="compareClear" type="button">清空</button>
+        <button class="btn btn-filled btn-sm" id="compareOpen" type="button">开始对比</button>
       </div>
     </div>
   </div>
 
-  <dialog id="sheet" class="sheet">
-    <button class="sheet-close" id="sheetClose" type="button" aria-label="关闭">×</button>
-    <div id="sheetBody"></div>
+  <dialog id="sheet" class="sheet" aria-label="岛屿详情">
+    <button class="sheet-close" id="sheetClose" type="button" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+    <div id="sheetBody" class="sheet-body"></div>
   </dialog>
 
   <script src="js/data.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // 宽屏默认展开筛选面板
+    if (window.matchMedia("(min-width: 960px)").matches) document.getElementById("filterPanel").open = true;
+  </script>
 </body>
 </html>
