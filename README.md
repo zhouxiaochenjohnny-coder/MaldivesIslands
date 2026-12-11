@@ -31,6 +31,7 @@
 scripts/fetch_mcdu.sh /tmp/mcdu                 # 抓取列表页和详情页，每页间隔 1.5 秒
 python3 scripts/build_data.py /tmp/mcdu 2026-12-11   # 生成 js/data.js，第二个参数是抓取日期
 node tests/scoring.test.js                      # 运行测试
+node tests/e2e.js                               # 10 个用户场景的端到端测试（需 Playwright）
 ```
 
 ## 数据来源与置信度
