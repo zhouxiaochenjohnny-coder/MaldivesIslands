@@ -1,7 +1,7 @@
 /* 界面组件：只负责把数据渲染成 HTML 字符串。 */
 (function (root) {
   "use strict";
-  var MI = root.MI = root.MI || {};
+  var MI = root.MI = root.MI || /** @type {MINamespace} */ ({});
   var L = MI.LABEL;
 
   var esc = MI.esc = function (s) {
@@ -96,6 +96,7 @@
   };
 
   MI.compareTable = function (items) {
+    /** @type {Array<[string, (i: Island) => string]>} */
     var rows = [
       ["星级" + conf("mid"), function (i) { return L.star[i.star]; }],
       ["每人参考价" + conf("mid"), function (i) { return "<b>" + yuan(i.price) + "</b>" + (i.priceNote ? "<small>" + esc(i.priceNote) + "</small>" : ""); }],

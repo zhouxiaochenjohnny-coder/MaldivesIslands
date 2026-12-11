@@ -1,21 +1,44 @@
-/* 端到端功能测试：模拟 10 个用户场景。用法：node tests/e2e.js [截图目录]
- * 依赖 playwright（容器已预装 chromium）。每个场景输出“通过/失败 + 证据”。 */
+/* 端到端功能测试：模拟 15 个用户场景。用法：node tests/e2e.js [截图目录]
+ * 默认在本地起一个静态 HTTP 服务（与 GitHub Pages 相同的访问方式），S15 另测双击打开（file://）。
+ * 环境变量 E2E_URL 可指向已部署的网址。
+ * 依赖 playwright。每个场景输出“通过/失败 + 证据”，全部通过时退出码为 0。 */
 const { chromium, devices } = require("playwright");
 const path = require("path");
-const URL = "file://" + path.resolve(__dirname, "../index.html");
+const http = require("http");
+const fs = require("fs");
+const ROOT = path.resolve(__dirname, "..");
+const FILE_URL = "file://" + path.join(ROOT, "index.html");
+let URL = process.env.E2E_URL || "";
+
+/* 极简静态服务：只读仓库内文件 */
+function serve() {
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+  const server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, "") || "index.html";
+    const file = path.join(ROOT, rel);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": (types[path.extname(file)] || "application/octet-stream") + "; charset=utf-8" });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((r) => server.listen(0, "127.0.0.1", () => r(server)));
+}
 const OUT = process.argv[2] || null;
+if (OUT) require("fs").mkdirSync(OUT, { recursive: true });
 
 const results = [];
 function check(cond, msg, evidence) { if (!cond) throw new Error(msg + (evidence !== undefined ? "｜实际：" + JSON.stringify(evidence) : "")); }
 
-async function open(browser, opts) {
+async function open(browser, opts, hooks) {
+  hooks = hooks || {};
   const ctx = await browser.newContext(opts || { viewport: { width: 1280, height: 860 } });
+  if (hooks.setup) await hooks.setup(ctx);
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && page.errors.push(m.text()));
-  await page.goto(URL);
-  await page.waitForTimeout(300);
+  page.on("console", (m) => m.type() === "error" && !hooks.allowConsoleErrors && page.errors.push(m.text()));
+  // 数据脚本是动态插入的，会推迟 load 事件；只等 DOM 就绪，才能观察到“数据未到”的状态
+  await page.goto(hooks.url || URL, { waitUntil: hooks.noReady ? "domcontentloaded" : "load" });
+  if (!hooks.noReady) await page.waitForSelector("html[data-ready]", { timeout: 10000 });
   return page;
 }
 
@@ -44,8 +67,8 @@ async function noOverflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 }
 
-async function run(name, who, fn, browser, opts) {
-  const page = await open(browser, opts);
+async function run(name, who, fn, browser, opts, hooks) {
+  const page = await open(browser, opts, hooks);
   const t0 = Date.now();
   const ev = [];
   try {
@@ -60,6 +83,9 @@ async function run(name, who, fn, browser, opts) {
 }
 
 (async () => {
+  let server = null;
+  if (!URL) { server = await serve(); URL = "http://127.0.0.1:" + server.address().port + "/index.html"; }
+  console.log("测试地址：" + URL);
   const browser = await chromium.launch();
 
   /* 1 蜜月情侣：2.5 万预算，看重沙滩、泳池、安静 */
@@ -289,7 +315,91 @@ async function run(name, who, fn, browser, opts) {
     check(await noOverflow(p), "操作后出现横向滚动");
   }, browser, { ...devices["iPhone 13"], colorScheme: "dark" });
 
+  /* 11 慢网：数据晚到时，问卷先能用，列表显示加载中 */
+  await run("S11 慢网下先用问卷", "地铁里网络很差的用户", async (p, ev) => {
+    const t0 = Date.now();
+    await p.waitForSelector("#quizBody .option");
+    const loading = await p.textContent("#grid");
+    check(/正在加载/.test(loading), "数据未到时列表没有显示“加载中”", loading);
+    ev.push("数据未到时列表显示：" + loading.trim());
+    await p.click('#quizBody .option[data-v="couple"]'); await p.click("#nextBtn");
+    check((await p.textContent("#stepNow")) === "2", "数据未到时问卷不能前进");
+    ev.push("数据未到时问卷已可作答（" + (Date.now() - t0) + "ms）");
+    await p.click('#quizBody .option[data-v="0"]'); await p.click("#nextBtn");
+    await p.click('#quizBody .option[data-v="reef"]'); await p.click("#nextBtn");
+    await p.click('#quizBody .option[data-v="day"]'); await p.click("#nextBtn");
+    await p.click('#quizBody .option[data-v="no"]'); await p.click("#nextBtn");
+    const btn = await p.textContent("#nextBtn");
+    ev.push("数据未到时点“查看推荐”，按钮显示：" + btn);
+    await p.waitForSelector("#results .isle", { timeout: 10000 });
+    check((await p.$$("#results .isle")).length === 6, "数据到达后没有出推荐");
+    await p.waitForSelector("html[data-ready]");
+    check((await countText(p)).startsWith("177"), "数据到达后列表没有填充");
+    ev.push("数据到达后（约 " + (Date.now() - t0) + "ms）推荐 6 座，列表 177 座");
+  }, browser, null, {
+    noReady: true,
+    setup: (ctx) => ctx.route(/data\.js$/, async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); })
+  });
+
+  /* 12 数据加载失败：给出明确提示，不白屏 */
+  await run("S12 数据加载失败", "断网的用户", async (p, ev) => {
+    await p.waitForFunction(() => /没有加载成功/.test(document.querySelector("#grid").textContent), null, { timeout: 8000 });
+    ev.push("列表提示：" + (await p.textContent("#grid")).trim());
+    check(await p.isVisible("#quizBody .option"), "数据失败时问卷也不可用");
+    for (const v of ["couple", "0", "reef", "day", "no"]) { await p.click(`#quizBody .option[data-v="${v}"]`); await p.click("#nextBtn"); }
+    await p.waitForFunction(() => /没有加载成功/.test(document.querySelector("#results").textContent));
+    check(!(await p.isDisabled("#nextBtn")), "失败后“查看推荐”按钮一直不可点");
+    ev.push("推荐区也给出同样提示，按钮恢复可点");
+  }, browser, null, {
+    noReady: true, allowConsoleErrors: true,
+    setup: (ctx) => ctx.route(/data\.js$/, (route) => route.abort())
+  });
+
+  /* 13 插画在后台线程渲染，主线程不长时间卡住 */
+  await run("S13 插画后台渲染", "快速滑动列表的用户", async (p, ev) => {
+    const mode = await p.evaluate(() => MI.artMode());
+    check(mode === "worker", "插画没有使用 Web Worker", mode);
+    // 记录滑动期间主线程最长阻塞
+    await p.evaluate(() => {
+      window.__long = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => { window.__long = Math.max(window.__long, e.duration); })).observe({ entryTypes: ["longtask"] });
+    });
+    while (await p.isVisible("#more")) await p.click("#more");
+    for (let k = 0; k < 177; k += 6) { await p.locator("#grid .isle").nth(k).scrollIntoViewIfNeeded(); }
+    await p.waitForTimeout(1500);
+    const st = await p.evaluate(() => ({ drawn: document.querySelectorAll("#grid canvas.art[data-drawn]").length, long: Math.round(window.__long) }));
+    ev.push("模式：" + mode + "；滑完 177 张后已画 " + st.drawn + " 张；主线程最长阻塞 " + st.long + "ms");
+    check(st.drawn >= 150, "插画没有画完", st.drawn);
+    check(st.long < 120, "主线程阻塞过长", st.long);
+    await p.waitForSelector("#heroArt canvas[data-drawn]");
+  }, browser);
+
+  /* 14 不支持 Worker 的旧浏览器：回退到主线程 */
+  await run("S14 旧浏览器回退", "用不支持 OffscreenCanvas 的浏览器", async (p, ev) => {
+    const mode = await p.evaluate(() => MI.artMode());
+    check(mode === "main", "回退模式不对", mode);
+    await p.locator("#grid .isle").first().scrollIntoViewIfNeeded();
+    await p.waitForSelector("#grid canvas.art[data-drawn]", { timeout: 8000 });
+    await p.waitForSelector("#heroArt canvas[data-drawn]", { timeout: 8000 });
+    await p.click("#grid .isle-actions [data-detail]");
+    await p.waitForSelector("#sheetBody canvas.art[data-drawn]", { timeout: 8000 });
+    ev.push("模式：" + mode + "；卡片、首屏、详情插画都画出来了");
+  }, browser, null, { setup: (ctx) => ctx.addInitScript(() => { delete window.OffscreenCanvas; }) });
+
+
+  /* 15 双击打开：file:// 下数据、问卷、插画都能用 */
+  await run("S15 双击 index.html 打开", "下载了源码、直接双击打开的用户", async (p, ev) => {
+    check((await countText(p)).startsWith("177"), "file:// 下数据没有加载", await countText(p));
+    const mode = await p.evaluate(() => MI.artMode());
+    await p.locator("#grid .isle").first().scrollIntoViewIfNeeded();
+    await p.waitForSelector("#grid canvas.art[data-drawn]", { timeout: 8000 });
+    await answerQuiz(p, { group: "couple", budget: 25000, prefs: ["beach"], arrival: "day", seasick: "no" });
+    check((await resultIds(p)).length === 6, "file:// 下推荐失败");
+    ev.push("file:// 下数据 177 座、插画模式 " + mode + "、推荐 6 座");
+  }, browser, null, { url: FILE_URL });
+
   await browser.close();
+  if (server) server.close();
   const pass = results.filter((r) => r.ok).length;
   for (const r of results) {
     console.log((r.ok ? "✓ " : "✗ ") + r.name + "（" + r.who + "，" + r.ms + "ms）");

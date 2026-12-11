@@ -1,12 +1,17 @@
 /* 派生字段与匹配打分。纯函数，不碰 DOM，可在 Node 中测试。 */
 (function (root) {
   "use strict";
-  var MI = root.MI = root.MI || {};
+  var MI = root.MI = root.MI || /** @type {MINamespace} */ ({});
 
   var BEACH = { A: 5, B: 4, C: 3 };
   var UNIQUE_RE = /海底|鲸鲨|蝠鲼|玻璃|滑梯|天文|影院/;
   var PREF_WEIGHT = [1.5, 1.2, 1];
 
+  /**
+   * 给每座岛补上推导字段（原地修改并返回同一个数组）
+   * @param {any[]} islands
+   * @returns {Island[]}
+   */
   MI.derive = function (islands) {
     islands.forEach(function (i) {
       i.beachScore = BEACH[i.beach] || 3;

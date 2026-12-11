@@ -1,8 +1,26 @@
-/* 入口：状态与事件。依赖 data.js、config.js、scoring.js、art.js、ui.js。 */
+/* 入口：状态与事件。依赖 config.js、scoring.js、art.js、ui.js。
+ * data.js（约 210KB）不在 HTML 里同步加载，而由 loadData() 动态插入 <script>：
+ * 问卷、首屏和指南先可用，数据到达后再填充列表。用 <script> 而不用 fetch(JSON)，
+ * 是为了双击 index.html（file://）时也能工作。 */
 (function () {
   "use strict";
   var MI = window.MI;
-  var ISLANDS = MI.derive(window.ISLANDS);
+  /** @type {Island[]} */
+  var ISLANDS = [];
+  var DATA_URL = "js/data.js";
+
+  /** 动态加载数据脚本；已存在时直接完成 */
+  function loadData() {
+    return new Promise(function (resolve, reject) {
+      if (window.ISLANDS) return resolve(undefined);
+      var s = document.createElement("script");
+      s.src = DATA_URL;
+      s.onload = function () { window.ISLANDS ? resolve(undefined) : reject(new Error("数据为空")); };
+      s.onerror = function () { reject(new Error("数据加载失败")); };
+      document.head.appendChild(s);
+    });
+  }
+  var ready = loadData().then(function () { ISLANDS = MI.derive(window.ISLANDS); });
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
@@ -50,7 +68,10 @@
   });
   $("#prevBtn").addEventListener("click", function () { if (state.step > 0) { state.step--; renderStep(); } });
   $("#nextBtn").addEventListener("click", function () {
-    if (state.step < MI.STEPS.length - 1) { state.step++; renderStep(); } else showResults();
+    if (state.step < MI.STEPS.length - 1) { state.step++; renderStep(); return; }
+    var btn = $("#nextBtn");
+    btn.disabled = true; btn.textContent = "正在加载数据…";
+    ready.then(showResults, showDataError).then(renderStep);
   });
 
   function optionLabel(stepIdx, v) { return MI.STEPS[stepIdx].options.filter(function (o) { return o.v === v; })[0].t; }
@@ -93,10 +114,8 @@
     sel.innerHTML = '<option value="">' + label + "</option>" + values.map(function (v) { return '<option value="' + MI.esc(v) + '">' + MI.esc(v) + "</option>"; }).join("");
     sel.addEventListener("change", resetAndRender);
   }
-  fillSelect($("#atoll"), "全部环礁", uniq(ISLANDS.map(function (i) { return i.atoll; })));
-  fillSelect($("#brand"), "全部酒店集团", uniq(ISLANDS.map(function (i) { return i.group; })));
   $("#sort").innerHTML = MI.SORTS.map(function (s) { return '<option value="' + s.id + '">' + s.t + "</option>"; }).join("");
-  $("#sort").addEventListener("change", renderGrid);
+  $("#sort").addEventListener("change", function () { renderGrid(); });
   $("#search").addEventListener("input", resetAndRender);
   $("#clearFilters").addEventListener("click", function () {
     state.active = {};
@@ -124,21 +143,27 @@
     return sorter && sorter.fn ? list.slice().sort(sorter.fn) : list;
   }
 
-  function renderGrid() {
+  /**
+   * 渲染列表。append 为 true 时只追加新的一页（“再看更多”），不重写已有卡片：
+   * 整块重写 177 张卡片会让主线程卡 100ms 以上，并丢掉已画好的插画。
+   * @param {boolean} [append]
+   */
+  function renderGrid(append) {
     var list = filtered();
     var nActive = Object.keys(state.active).filter(function (k) { return state.active[k]; }).length +
       ($("#atoll").value ? 1 : 0) + ($("#brand").value ? 1 : 0);
     $("#count").textContent = list.length + " 座岛";
     $("#filterBadge").textContent = nActive ? nActive : "";
     $("#clearFilters").hidden = !nActive && !$("#search").value;
-    $("#grid").innerHTML = list.length ? list.slice(0, state.shown).map(function (i) { return MI.card(i, null, 0, inCompare(i.id)); }).join("")
-      : '<div class="empty">没有符合条件的岛。试试减少筛选条件。</div>';
+    var cards = function (from, to) { return list.slice(from, to).map(function (i) { return MI.card(i, null, 0, inCompare(i.id)); }).join(""); };
+    if (append) $("#grid").insertAdjacentHTML("beforeend", cards(state.shown - PAGE, state.shown));
+    else $("#grid").innerHTML = list.length ? cards(0, state.shown) : '<div class="empty">没有符合条件的岛。试试减少筛选条件。</div>';
     MI.paintArt($("#grid"));
     var rest = list.length - state.shown;
     $("#more").hidden = rest <= 0;
     $("#more").textContent = "再看 " + Math.min(PAGE, rest) + " 座 · 还剩 " + rest + " 座";
   }
-  $("#more").addEventListener("click", function () { state.shown += PAGE; renderGrid(); });
+  $("#more").addEventListener("click", function () { state.shown += PAGE; renderGrid(true); });
 
   /* ---------- 对比 ---------- */
   function inCompare(id) { return state.compare.indexOf(Number(id)) > -1; }
@@ -173,9 +198,10 @@
   sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
 
   document.addEventListener("click", function (e) {
-    var d = e.target.closest("[data-detail]");
+    var t = /** @type {HTMLElement} */ (e.target);
+    var d = /** @type {HTMLElement} */ (t.closest("[data-detail]"));
     if (d) return openSheet(MI.detail(byId(d.dataset.detail), inCompare(d.dataset.detail)));
-    var c = e.target.closest("[data-compare]");
+    var c = /** @type {HTMLElement} */ (t.closest("[data-compare]"));
     if (c) toggleCompare(c.dataset.compare);
   });
   $("#compareOpen").addEventListener("click", function () { openSheet(MI.compareTable(state.compare.map(byId)), true); });
@@ -183,10 +209,26 @@
 
   /* ---------- 初始化 ---------- */
   $("#guideList").innerHTML = MI.GUIDE.map(MI.guideCard).join("");
-  $$("[data-count]").forEach(function (el) { el.textContent = ISLANDS.length; });
-  $$("[data-updated]").forEach(function (el) { el.textContent = window.DATA_UPDATED; });
   renderStep();
-  renderGrid();
+  $("#count").textContent = "正在加载…";
+  $("#grid").innerHTML = '<div class="empty" id="loading">正在加载岛屿数据…</div>';
+  ready.then(function () {
+    fillSelect($("#atoll"), "全部环礁", uniq(ISLANDS.map(function (i) { return i.atoll; })));
+    fillSelect($("#brand"), "全部酒店集团", uniq(ISLANDS.map(function (i) { return i.group; })));
+    $$("[data-count]").forEach(function (el) { el.textContent = String(ISLANDS.length); });
+    $$("[data-updated]").forEach(function (el) { el.textContent = window.DATA_UPDATED; });
+    renderGrid();
+    document.documentElement.dataset.ready = "1";
+  }, showDataError);
+
+  /** 数据加载失败：列表和推荐区都给出明确提示 */
+  function showDataError(err) {
+    var msg = '<div class="empty">岛屿数据没有加载成功（' + MI.esc(err && err.message || "未知错误") +
+      '）。请检查网络后刷新页面。</div>';
+    $("#count").textContent = "";
+    $("#grid").innerHTML = msg;
+    if (state.step === MI.STEPS.length - 1) { var box = $("#results"); box.hidden = false; box.innerHTML = msg; }
+  }
   // 首屏环礁较重（约 150ms），等首帧绘制后再画，避免阻塞首屏
   requestAnimationFrame(function () { setTimeout(function () { MI.atollArt($("#heroArt")); }, 0); });
 })();

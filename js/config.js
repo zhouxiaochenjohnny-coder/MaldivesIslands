@@ -1,7 +1,7 @@
 /* 文案、问卷、筛选项和选岛知识。界面逻辑在 ui.js / app.js，打分在 scoring.js。 */
 (function (root) {
   "use strict";
-  var MI = root.MI = root.MI || {};
+  var MI = root.MI = root.MI || /** @type {MINamespace} */ ({});
 
   MI.LABEL = {
     star: { 4: "经济四星", 5: "豪华五星", 6: "奢华六星", 7: "顶级七星" },

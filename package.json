@@ -1,0 +1,15 @@
+{
+  "name": "maldives-islands",
+  "private": true,
+  "description": "马尔代夫选岛工具：纯静态页面，无运行时依赖。devDependencies 只用于测试和类型检查。",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node tests/scoring.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "check": "npm run typecheck && npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "typescript": "6.0.2"
+  }
+}
