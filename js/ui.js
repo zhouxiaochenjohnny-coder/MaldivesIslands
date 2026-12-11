@@ -42,7 +42,7 @@
       r.warn.slice(0, 2).map(function (w) { return '<li class="warn">' + esc(w) + "</li>"; }).join("") : "";
     return '<article class="isle">' +
       '<button type="button" class="isle-media" data-detail="' + isl.id + '" aria-label="查看' + esc(isl.zh) + '详情">' +
-      MI.islandSVG(isl) +
+      MI.islandArt(isl, "card") +
       '<span class="pill pill-star">' + L.star[isl.star] + "</span>" +
       '<span class="pill pill-price"><b>' + yuan(isl.price) + "</b>" + (isl.price ? " / 人" : "") + "</span>" +
       "</button>" +
@@ -80,7 +80,7 @@
       ["开业或翻新", i.renovated ? i.renovated + " 年" : "—"]
     ];
     var f = MI.facilities(i);
-    return '<div class="detail-media">' + MI.islandSVG(i, { suffix: "d" }) + "</div>" +
+    return '<div class="detail-media">' + MI.islandArt(i, "detail") + "</div>" +
       '<div class="detail-body"><p class="eyebrow">' + esc(i.atollEn || i.atoll || "Maldives") + "</p>" +
       "<h2>" + esc(i.zh) + '</h2><p class="en">' + esc(i.en) + (i.alias ? " · 别名 " + esc(i.alias) : "") + "</p>" +
       '<dl class="spec">' + rows.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + x[1] + "</dd></div>"; }).join("") + "</dl>" +
@@ -113,7 +113,7 @@
       ["需要权衡", function (i) { return i.cons.map(esc).join("<br>") || "—"; }]
     ];
     return '<div class="detail-body"><p class="eyebrow">Compare</p><h2>岛屿对比</h2><div class="table-wrap"><table><thead><tr><th></th>' +
-      items.map(function (i) { return '<td class="th-isle">' + MI.islandSVG(i, { suffix: "c" }) + "<b>" + esc(i.zh) + "</b><small>" + esc(i.en) + "</small></td>"; }).join("") +
+      items.map(function (i) { return '<td class="th-isle">' + MI.islandArt(i, "thumb") + "<b>" + esc(i.zh) + "</b><small>" + esc(i.en) + "</small></td>"; }).join("") +
       "</tr></thead><tbody>" +
       rows.map(function (r) { return "<tr><th>" + r[0] + "</th>" + items.map(function (i) { return "<td>" + r[1](i) + "</td>"; }).join("") + "</tr>"; }).join("") +
       '</tbody></table></div><p class="note">数据来源：' + MI.SOURCE.name + "。参考价有时效，以实时报价为准。</p></div>";

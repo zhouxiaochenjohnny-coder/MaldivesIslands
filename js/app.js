@@ -67,6 +67,7 @@
       ? '<div class="grid">' + list.slice(0, 6).map(function (r, i) { return MI.card(r.isl, r, i + 1, inCompare(r.isl.id)); }).join("") + "</div>" +
         '<p class="note">共 ' + list.length + " 座岛符合条件，这里展示前 6 座。匹配分由本站算法根据你的回答计算，只反映偏好吻合度。</p>"
       : '<div class="empty">没有完全符合条件的岛。试试放宽预算，或换一个同行人选项。</div>');
+    MI.paintArt(box);
     $("#redo").addEventListener("click", function () { state.step = 0; renderStep(); $("#quiz").scrollIntoView({ behavior: "smooth" }); });
     box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -132,6 +133,7 @@
     $("#clearFilters").hidden = !nActive && !$("#search").value;
     $("#grid").innerHTML = list.length ? list.slice(0, state.shown).map(function (i) { return MI.card(i, null, 0, inCompare(i.id)); }).join("")
       : '<div class="empty">没有符合条件的岛。试试减少筛选条件。</div>';
+    MI.paintArt($("#grid"));
     var rest = list.length - state.shown;
     $("#more").hidden = rest <= 0;
     $("#more").textContent = "再看 " + Math.min(PAGE, rest) + " 座 · 还剩 " + rest + " 座";
@@ -164,6 +166,7 @@
     sheet.classList.toggle("wide", !!wide);
     if (typeof sheet.showModal === "function") sheet.showModal(); else sheet.setAttribute("open", "");
     $("#sheetBody").scrollTop = 0;
+    MI.paintArt($("#sheetBody"), false);
   }
   function closeSheet() { if (sheet.close) sheet.close(); else sheet.removeAttribute("open"); }
   $("#sheetClose").addEventListener("click", closeSheet);
@@ -179,10 +182,11 @@
   $("#compareClear").addEventListener("click", function () { state.compare.slice().forEach(toggleCompare); });
 
   /* ---------- 初始化 ---------- */
-  $("#heroArt").innerHTML = MI.atollSVG();
   $("#guideList").innerHTML = MI.GUIDE.map(MI.guideCard).join("");
   $$("[data-count]").forEach(function (el) { el.textContent = ISLANDS.length; });
   $$("[data-updated]").forEach(function (el) { el.textContent = window.DATA_UPDATED; });
   renderStep();
   renderGrid();
+  // 首屏环礁较重（约 150ms），等首帧绘制后再画，避免阻塞首屏
+  requestAnimationFrame(function () { setTimeout(function () { MI.atollArt($("#heroArt")); }, 0); });
 })();

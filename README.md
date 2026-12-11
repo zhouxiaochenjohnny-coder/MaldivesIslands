@@ -50,3 +50,17 @@ node tests/scoring.test.js                      # 运行测试
 python3 -m http.server 8000
 # 打开 http://localhost:8000
 ```
+
+## 插画渲染
+
+`js/art.js` 用 canvas 逐像素生成航拍风格的俯瞰图。
+
+| 做法 | 来源 | 置信度 |
+|---|---|---|
+| hillshade 光照：相邻采样求坡度，亮度 = 环境光 + 方向光点积 | [mapgen4 `render.ts`](https://github.com/redblobgames/mapgen4)（Apache-2.0） | 中 |
+| simplex 噪声 + fBm 叠加，种子可复现 | [simplex-noise.js](https://github.com/jwagner/simplex-noise.js)（MIT）README；算法按 Gustavson 公开实现自写 | 中 |
+| 水色按深度分通道指数衰减（Beer–Lambert） | 物理常识，参数凭目测调校 | 低 |
+| 岛形衰减、礁缘浪花、珊瑚斑块 | 第一性原理，参数凭目测调校 | 低 |
+
+性能：半分辨率网格算噪声后双线性放大；噪声表和水色查找表预计算；进入视口 600px 内才绘制。
+实测（无头 Chromium，本容器）：177 张卡片全部绘制约 4.5 秒，单张约 25 毫秒；懒加载下首屏只画约 4 张。
